@@ -54,7 +54,7 @@ public class ProcesamientoService {
                 resumen = new ResumenNominaDTO();
                 
                 if (tipoEncontrado != null) {
-                    resumen.setTipoNomina(tipoEncontrado.getDescTipo());
+                    resumen.setTipoNomina(tipoEncontrado.getDescTipoNom());
                     resumen.setCveTipo(tipoEncontrado.getCveTipo());
                 } else {
                     resumen.setTipoNomina("DESCONOCIDO (" + registro.getCvetpl() + ")");

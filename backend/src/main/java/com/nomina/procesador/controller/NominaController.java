@@ -2,7 +2,7 @@ package com.nomina.procesador.controller;
 
 import com.nomina.procesador.dto.RegistroNominaDTO;
 import com.nomina.procesador.dto.ResumenNominaDTO;
-import com.nomina.procesador.service.GeneradorExcelService;
+import com.nomina.procesador.service.GeneradorArchivosPorNominaService;
 import com.nomina.procesador.service.ProcesadorExcelService;
 import com.nomina.procesador.service.ProcesamientoService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,8 +10,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/nomina")
@@ -25,7 +27,7 @@ public class NominaController {
     private ProcesamientoService procesamientoService;
 
     @Autowired
-    private GeneradorExcelService generadorExcelService;
+    private GeneradorArchivosPorNominaService generadorArchivosService;
 
     @PostMapping("/procesar")
     public ResponseEntity<List<ResumenNominaDTO>> procesarArchivo(@RequestParam("file") MultipartFile file) {
@@ -43,15 +45,25 @@ public class NominaController {
         }
     }
 
-    @PostMapping("/descargar")
-    public ResponseEntity<byte[]> descargarExcel(@RequestBody List<ResumenNominaDTO> resumen) {
+     @PostMapping("/descargar-archivos")
+    public ResponseEntity<byte[]> descargarArchivos(@RequestBody List<ResumenNominaDTO> resumen) {
         try {
-            byte[] excelBytes = generadorExcelService.generarExcelFinal(resumen);
+            Map<String, byte[]> archivos = generadorArchivosService.generarArchivosPorNomina(resumen);
+            
+            // Crear un ZIP en memoria con todos los archivos
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
+                for (Map.Entry<String, byte[]> entry : archivos.entrySet()) {
+                    zos.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                    zos.write(entry.getValue());
+                    zos.closeEntry();
+                }
+            }
             
             return ResponseEntity.ok()
-                    .header("Content-Disposition", "attachment; filename=nomina_procesada.xlsx")
-                    .header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                    .body(excelBytes);
+                    .header("Content-Disposition", "attachment; filename=archivos_nomina.zip")
+                    .header("Content-Type", "application/zip")
+                    .body(baos.toByteArray());
         } catch (IOException e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body(null);

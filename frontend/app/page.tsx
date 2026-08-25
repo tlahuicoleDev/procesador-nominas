@@ -144,6 +144,33 @@ export default function Home() {
           </button>
         </div>
       )}
+
+      {/* Botón para descargar zip */}
+      {resumen && resumen.length > 0 && (
+        <div className="mt-6 flex gap-4">
+          <button
+            onClick={async () => {
+              const response = await axios.post(
+                "http://localhost:8080/api/nomina/descargar-archivos",
+                resumen,
+                { responseType: "blob" }
+              );
+              
+              const blob = new Blob([response.data], { type: "application/zip" });
+              const url = window.URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.setAttribute("download", "archivos_nomina.zip");
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+            }}
+            className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
+            Descargar Archivos por Nómina (ZIP)
+          </button>
+        </div>
+      )}
     </main>
   );
 }

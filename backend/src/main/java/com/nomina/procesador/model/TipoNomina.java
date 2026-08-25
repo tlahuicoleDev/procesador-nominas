@@ -18,8 +18,8 @@ public class TipoNomina {
     @Column(name = "cod_pago_excel")
     private String codPagoExcel; // 90 al 97
     
-    @Column(name = "desc_tipo")
-    private String descTipo;
+    @Column(name = "desc_tipo_nom")
+    private String descTipoNom;
 
     @Column(name = "cta_cxp")
     private String ctaCxp;
@@ -27,12 +27,10 @@ public class TipoNomina {
     @Column(name = "cve_beneficiario")
     private String cveBeneficiario;
 
+    @Column(name = "tipo_ff")
+    private String tipoff;
+
     @Column(name = "cff")
     private String cff;
 
-    @Column(name = "nue_elabora")
-    private String nueElabora;
-
-    @Column(name = "nue_autoriza")
-    private String nueAutoriza;
 }

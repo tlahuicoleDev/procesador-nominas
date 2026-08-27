@@ -3,6 +3,7 @@ package com.nomina.procesador.controller;
 import com.nomina.procesador.dto.RegistroNominaDTO;
 import com.nomina.procesador.dto.ResumenNominaDTO;
 import com.nomina.procesador.service.GeneradorArchivosPorNominaService;
+import com.nomina.procesador.service.MotorProcesamientoService;
 import com.nomina.procesador.service.ProcesadorExcelService;
 import com.nomina.procesador.service.ProcesamientoService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,9 @@ public class NominaController {
     @Autowired
     private GeneradorArchivosPorNominaService generadorArchivosService;
 
+    @Autowired
+    private MotorProcesamientoService motorProcesamientoService;
+
     @PostMapping("/procesar")
     public ResponseEntity<List<ResumenNominaDTO>> procesarArchivo(@RequestParam("file") MultipartFile file) {
         try {
@@ -42,6 +46,20 @@ public class NominaController {
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body(null);
+        }
+    }
+
+     @PostMapping("/procesar-y-guardar")
+    public ResponseEntity<String> procesarYGuardar(@RequestParam("file") MultipartFile file,
+                                                   @RequestParam("anio") int anio,
+                                                   @RequestParam("quincena") int quincena) {
+        try {
+            String nombreArchivo = file.getOriginalFilename();
+            motorProcesamientoService.procesarArchivoYGuardar(file, anio, quincena, nombreArchivo);
+            return ResponseEntity.ok("Nómina procesada y guardada correctamente");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error al procesar: " + e.getMessage());
         }
     }
 

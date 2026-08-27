@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 
 @Entity
-@Table(name = "no_nom_tipos_nomina")
+@Table(name = "nomina_tipos")
 @Data
 public class TipoNomina {
     @Id
@@ -26,6 +26,9 @@ public class TipoNomina {
 
     @Column(name = "cve_beneficiario")
     private String cveBeneficiario;
+
+    @Column(name = "nup")
+    private String nup;
 
     @Column(name = "tipo_ff")
     private String tipoff;

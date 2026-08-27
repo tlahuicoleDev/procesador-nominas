@@ -13,6 +13,14 @@ type ResumenNomina = {
   neto: number;
 };
 
+// Función para formatear números en formato contable
+const formatCurrency = (value: number) => {
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+};
+
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -101,47 +109,15 @@ export default function Home() {
               {resumen.map((item, index) => (
                 <tr key={index} className="hover:bg-gray-50">
                   <td className="px-6 py-4 font-medium">{item.tipoNomina}</td>
-                  <td className="px-6 py-4 text-right">${item.totalPercepciones.toFixed(2)}</td>
-                  <td className="px-6 py-4 text-right">${item.totalDeducciones.toFixed(2)}</td>
+                  <td className="px-6 py-4 text-right">${formatCurrency(item.totalPercepciones)}</td>
+                  <td className="px-6 py-4 text-right">${formatCurrency(item.totalDeducciones)}</td>
                   <td className={`px-6 py-4 text-right font-bold ${item.neto >= 0 ? "text-green-600" : "text-red-600"}`}>
-                    ${item.neto.toFixed(2)}
+                    ${formatCurrency(item.neto)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      )}
-
-      {/* Botón para descargar el Excel Final */}
-      {resumen && resumen.length > 0 && (
-        <div className="mt-6">
-          <button
-            onClick={async () => {
-              try {
-                const response = await axios.post(
-                  "http://localhost:8080/api/nomina/descargar",
-                  resumen,
-                  { responseType: "blob" } // Importante para que descargue el archivo
-                );
-                
-                // Crear un enlace temporal para descargar el archivo
-                const blob = new Blob([response.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-                const url = window.URL.createObjectURL(blob);
-                const link = document.createElement("a");
-                link.href = url;
-                link.setAttribute("download", "nomina_procesada.xlsx");
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-              } catch (err) {
-                console.error("Error al descargar el Excel", err);
-              }
-            }}
-            className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700"
-          >
-            Descargar Excel Final
-          </button>
         </div>
       )}
 

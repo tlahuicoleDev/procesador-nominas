@@ -18,6 +18,19 @@ public class ProcesamientoService {
     @Autowired
     private TipoNominaRepository tipoNominaRepository;
 
+
+    // Mapa de agrupación: letra -> nombre del grupo (regla de negocio)
+    private static final Map<String, String> MAPA_AGRUPACION = new HashMap<>();
+    static {
+        MAPA_AGRUPACION.put("A", "CONFIANZA ESTATAL");
+        MAPA_AGRUPACION.put("C", "CONFIANZA ESTATAL");
+        MAPA_AGRUPACION.put("S", "COMISIONADOS");
+        MAPA_AGRUPACION.put("F", "ESTATAL"); // 91 y 92 se agrupan aquí
+        MAPA_AGRUPACION.put("E", "IMSS");
+        MAPA_AGRUPACION.put("H", "HONORARIOS");
+        MAPA_AGRUPACION.put("J", "JUBILADOS");
+    }
+
     public List<ResumenNominaDTO> procesarRegistros(List<RegistroNominaDTO> registros) {
         // Mapa para agrupar por cod_pago_excel (el número 91, 92, 93, etc.)
         Map<String, ResumenNominaDTO> mapaResumen = new HashMap<>();
@@ -26,45 +39,26 @@ public class ProcesamientoService {
         List<TipoNomina> tipos = tipoNominaRepository.findAll();
         // Creamos un mapa auxiliar: cod_pago_excel -> TipoNomina
         Map<String, TipoNomina> mapaTipos = new HashMap<>();
+
         for (TipoNomina tipo : tipos) {
-            mapaTipos.put(tipo.getCodPagoExcel(), tipo);
+            mapaTipos.put(tipo.getCveTipo(), tipo);
         }
 
         for (RegistroNominaDTO registro : registros) {
-            // Obtenemos el código de pago que viene del Excel (90, 91, 92...)
-            // NOTA: Como en tu DTO solo guardamos la letra (cvetpl), necesitamos saber el código original.
-            // Para esto, haremos un pequeño truco: usaremos el cod_pago_excel como llave.
-            
-            // Pero como en el DTO no guardamos el cod_pago, lo inferimos del mapa inverso.
-            // Esto es más seguro: buscamos en el mapa de tipos cuál tiene la letra que coincida.
-            TipoNomina tipoEncontrado = null;
-            for (TipoNomina t : tipos) {
-                if (t.getCveTipo().equals(registro.getCvetpl())) {
-                    tipoEncontrado = t;
-                    break; // Tomamos el primero que coincida (porque ambos 'F' tienen la misma letra)
-                }
-            }
+            // Obtenemos el grupo al que pertenece este registro (regla de negocio)
+            String grupo = MAPA_AGRUPACION.getOrDefault(registro.getCvetpl(), "OTROS");
 
-            // Si no encontramos ningún tipo, usamos un valor por defecto
-            String codPagoKey = (tipoEncontrado != null) ? tipoEncontrado.getCodPagoExcel() : "00";
-            
-            // Si no existe el tipo en el mapa, lo creamos
-            ResumenNominaDTO resumen = mapaResumen.get(codPagoKey);
+            // Si no existe el grupo en el mapa, lo creamos
+            ResumenNominaDTO resumen = mapaResumen.get(grupo);
             if (resumen == null) {
                 resumen = new ResumenNominaDTO();
-                
-                if (tipoEncontrado != null) {
-                    resumen.setTipoNomina(tipoEncontrado.getDescTipoNom());
-                    resumen.setCveTipo(tipoEncontrado.getCveTipo());
-                } else {
-                    resumen.setTipoNomina("DESCONOCIDO (" + registro.getCvetpl() + ")");
-                    resumen.setCveTipo("X");
-                }
+                resumen.setTipoNomina(grupo); // Usamos el nombre del grupo
+                resumen.setCveTipo(registro.getCvetpl()); // Mantenemos la letra original para referencia
                 
                 resumen.setTotalPercepciones(0.0);
                 resumen.setTotalDeducciones(0.0);
                 resumen.setDetalle(new ArrayList<>());
-                mapaResumen.put(codPagoKey, resumen);
+                mapaResumen.put(grupo, resumen);
             }
 
             // Acumulamos importes según sea Percepción (P) o Deducción (D)

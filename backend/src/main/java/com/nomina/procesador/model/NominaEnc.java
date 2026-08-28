@@ -2,6 +2,8 @@ package com.nomina.procesador.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -24,6 +26,15 @@ public class NominaEnc {
 
     @Column(name = "extraordinaria")
     private String extraordinaria = "N";
+
+    @Column(name = "total_percepciones")
+    private BigDecimal totalPercepciones = BigDecimal.ZERO;
+
+    @Column(name = "total_deducciones")
+    private BigDecimal totalDeducciones = BigDecimal.ZERO;
+
+    @Column(name = "neto")
+    private BigDecimal neto = BigDecimal.ZERO;
 
     @Column(name = "cve_tipos_nomina")
     private String cveTiposNomina;

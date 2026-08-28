@@ -1,11 +1,8 @@
 package com.nomina.procesador.controller;
 
-import com.nomina.procesador.dto.RegistroNominaDTO;
-import com.nomina.procesador.dto.ResumenNominaDTO;
 import com.nomina.procesador.service.GeneradorArchivosPorNominaService;
 import com.nomina.procesador.service.MotorProcesamientoService;
 import com.nomina.procesador.service.ProcesadorExcelService;
-import com.nomina.procesador.service.ProcesamientoService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,8 +21,6 @@ public class NominaController {
     @Autowired
     private ProcesadorExcelService procesadorExcelService;
 
-    @Autowired
-    private ProcesamientoService procesamientoService;
 
     @Autowired
     private GeneradorArchivosPorNominaService generadorArchivosService;
@@ -33,15 +28,15 @@ public class NominaController {
     @Autowired
     private MotorProcesamientoService motorProcesamientoService;
 
-    @PostMapping("/procesar")
-    public ResponseEntity<List<ResumenNominaDTO>> procesarArchivo(@RequestParam("file") MultipartFile file) {
+   
+    @PostMapping("/procesar-y-guardar")
+    public ResponseEntity<List<Map<String, Object>>> procesarYGuardar(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("anio") int anio,
+            @RequestParam("quincena") int quincena) {
         try {
-            // Paso 1: Leer y transformar el Excel
-            List<RegistroNominaDTO> registros = procesadorExcelService.procesarArchivo(file);
-            
-            // Paso 2: Procesar los registros (agrupar y calcular totales)
-            List<ResumenNominaDTO> resumen = procesamientoService.procesarRegistros(registros);
-            
+            String nombreArchivo = file.getOriginalFilename();
+            List<Map<String, Object>> resumen = motorProcesamientoService.procesarArchivoYGuardar(file, anio, quincena, nombreArchivo);
             return ResponseEntity.ok(resumen);
         } catch (Exception e) {
             e.printStackTrace();
@@ -49,26 +44,12 @@ public class NominaController {
         }
     }
 
-     @PostMapping("/procesar-y-guardar")
-    public ResponseEntity<String> procesarYGuardar(@RequestParam("file") MultipartFile file,
-                                                   @RequestParam("anio") int anio,
-                                                   @RequestParam("quincena") int quincena) {
+    @PostMapping("/descargar-archivos")
+    public ResponseEntity<byte[]> descargarArchivos() {
         try {
-            String nombreArchivo = file.getOriginalFilename();
-            motorProcesamientoService.procesarArchivoYGuardar(file, anio, quincena, nombreArchivo);
-            return ResponseEntity.ok("Nómina procesada y guardada correctamente");
-        } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body("Error al procesar: " + e.getMessage());
-        }
-    }
-
-     @PostMapping("/descargar-archivos")
-    public ResponseEntity<byte[]> descargarArchivos(@RequestBody List<ResumenNominaDTO> resumen) {
-        try {
-            Map<String, byte[]> archivos = generadorArchivosService.generarArchivosPorNomina(resumen);
+            Map<String, byte[]> archivos = generadorArchivosService.generarArchivosPorNomina();
             
-            // Crear un ZIP en memoria con todos los archivos
+            // Crear ZIP
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
                 for (Map.Entry<String, byte[]> entry : archivos.entrySet()) {
@@ -80,6 +61,45 @@ public class NominaController {
             
             return ResponseEntity.ok()
                     .header("Content-Disposition", "attachment; filename=archivos_nomina.zip")
+                    .header("Content-Type", "application/zip")
+                    .body(baos.toByteArray());
+        } catch (IOException e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body(null);
+        }
+    }
+
+    @GetMapping("/consultar-por-quincena")
+    public ResponseEntity<List<Map<String, Object>>> consultarPorQuincena(
+            @RequestParam("anio") int anio,
+            @RequestParam("quincena") int quincena) {
+        try {
+            List<Map<String, Object>> nominas = motorProcesamientoService.consultarNominasPorQuincena(anio, quincena);
+            return ResponseEntity.ok(nominas);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body(null);
+        }
+    }
+
+    @PostMapping("/descargar-por-quincena")
+    public ResponseEntity<byte[]> descargarPorQuincena(
+            @RequestParam("anio") int anio,
+            @RequestParam("quincena") int quincena) {
+        try {
+            Map<String, byte[]> archivos = generadorArchivosService.generarArchivosPorQuincena(anio, quincena);
+            
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
+                for (Map.Entry<String, byte[]> entry : archivos.entrySet()) {
+                    zos.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                    zos.write(entry.getValue());
+                    zos.closeEntry();
+                }
+            }
+            
+            return ResponseEntity.ok()
+                    .header("Content-Disposition", "attachment; filename=archivos_nomina_qna" + quincena + ".zip")
                     .header("Content-Type", "application/zip")
                     .body(baos.toByteArray());
         } catch (IOException e) {

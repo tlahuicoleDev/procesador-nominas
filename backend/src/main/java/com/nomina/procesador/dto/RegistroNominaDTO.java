@@ -12,4 +12,5 @@ public class RegistroNominaDTO {
     private String pagaFone;
     private String cct;               // Centro de trabajo
     private String cvetpl;            // La letra (F, S, E, A, etc.)   
+    private String codPago;
 }

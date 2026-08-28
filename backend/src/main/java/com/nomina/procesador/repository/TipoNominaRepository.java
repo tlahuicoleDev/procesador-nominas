@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface TipoNominaRepository extends JpaRepository<TipoNomina, Long> {
     Optional<TipoNomina> findByCveTipo(String cveTipo);
+    Optional<TipoNomina> findByCodPagoExcel(String codPagoExcel);
 }

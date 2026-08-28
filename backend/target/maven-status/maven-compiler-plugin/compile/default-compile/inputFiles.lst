@@ -1,11 +1,10 @@
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\controller\NominaController.java
-C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\dto\LineaArchivoFinalDTO.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\dto\RegistroNominaDTO.java
-C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\dto\ResumenNominaDTO.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\Cct.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\DeduccionesSegmento.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\NominaDet.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\NominaEnc.java
+C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\NominaErrores.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\PercepcionSegmento.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\model\TipoNomina.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\ProcesadorNominasApplication.java
@@ -13,9 +12,9 @@ C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository\DeduccionRepository.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository\NominaDetRepository.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository\NominaEncRepository.java
+C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository\NominaErrorRepository.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository\PercepcionSegmentoRepository.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\repository\TipoNominaRepository.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\service\GeneradorArchivosPorNominaService.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\service\MotorProcesamientoService.java
 C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\service\ProcesadorExcelService.java
-C:\dev\procesador-nominas\backend\src\main\java\com\nomina\procesador\service\ProcesamientoService.java

@@ -1,19 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
 import axios from "axios";
 
-// Definimos el tipo de dato que esperamos del backend
 type ResumenNomina = {
-  tipoNomina: string;
-  cveTipo: string;
+  descripcionNomina: string;
+  anio: number;
+  quincena: number;
   totalPercepciones: number;
   totalDeducciones: number;
   neto: number;
 };
 
-// Función para formatear números en formato contable
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
@@ -21,42 +20,139 @@ const formatCurrency = (value: number) => {
   }).format(value);
 };
 
+// Calcular quincena actual
+const getCurrentQuincena = () => {
+  const today = new Date();
+  const mes = today.getMonth() + 1;
+  const dia = today.getDate();
+
+  if (dia <= 15) {
+    return (mes - 1) * 2 + 1;
+  } else {
+    return (mes - 1) * 2 + 2;
+  }
+};
+
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
+  const [anio, setAnio] = useState<string>("");
+  const [quincena, setQuincena] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [resumen, setResumen] = useState<ResumenNomina[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
-  // Configuración del Dropzone
+  const [historico, setHistorico] = useState<ResumenNomina[] | null>(null);
+  const [historicoLoading, setHistoricoLoading] = useState(false);
+
+  // Calcular automáticamente al montar
+  useEffect(() => {
+    const today = new Date();
+    setAnio(today.getFullYear().toString());
+    setQuincena(getCurrentQuincena().toString());
+  }, []);
+
+  // Dropzone
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] },
+    accept: {
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+    },
     maxFiles: 1,
     onDrop: (acceptedFiles) => {
       setFile(acceptedFiles[0]);
       setError(null);
+      setSuccess(null);
       setResumen(null);
+      setHistorico(null);
     },
   });
 
-  // Función para enviar el archivo al backend
+  // Limpiar todo
+  const handleClear = () => {
+    setFile(null);
+    setResumen(null);
+    setHistorico(null);
+    setError(null);
+    setSuccess(null);
+    const today = new Date();
+    setAnio(today.getFullYear().toString());
+    setQuincena(getCurrentQuincena().toString());
+  };
+
+  // Enviar archivo al backend
   const handleUpload = async () => {
     if (!file) return;
     setLoading(true);
     setError(null);
+    setSuccess(null);
 
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("anio", anio);
+    formData.append("quincena", quincena);
 
     try {
-      const response = await axios.post("http://localhost:8080/api/nomina/procesar", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const response = await axios.post(
+        "http://localhost:8080/api/nomina/procesar-y-guardar",
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+      );
+
       setResumen(response.data);
+      setSuccess("Nómina procesada correctamente");
+      setHistorico(null);
     } catch (err) {
-      setError("Error al procesar el archivo. Verifica que sea un Excel válido.");
+      setError("Error al procesar el archivo. Revisa la consola o los logs del backend.");
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Consultar nóminas por año y quincena
+  const handleConsultar = async () => {
+    setHistoricoLoading(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const response = await axios.get(
+        `http://localhost:8080/api/nomina/consultar-por-quincena?anio=${anio}&quincena=${quincena}`
+      );
+      setHistorico(response.data);
+      if (response.data.length === 0) {
+        setSuccess("No se encontraron nóminas para esa quincena.");
+      } else {
+        setSuccess(`Se encontraron ${response.data.length} nómina(s) para esa quincena.`);
+      }
+    } catch (err) {
+      setError("Error al consultar nóminas. Revisa el backend.");
+      console.error(err);
+    } finally {
+      setHistoricoLoading(false);
+    }
+  };
+
+  // Descargar ZIP de la quincena seleccionada
+  const handleDownloadZipQuincena = async () => {
+    try {
+      const response = await axios.post(
+        `http://localhost:8080/api/nomina/descargar-por-quincena?anio=${anio}&quincena=${quincena}`,
+        null,
+        { responseType: "blob" }
+      );
+
+      const blob = new Blob([response.data], { type: "application/zip" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `archivos_nomina_qna${quincena}.zip`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error(err);
+      setError("Error al descargar el ZIP de la quincena.");
     }
   };
 
@@ -64,7 +160,45 @@ export default function Home() {
     <main className="min-h-screen bg-gray-100 p-8 flex flex-col items-center">
       <h1 className="text-3xl font-bold text-gray-800 mb-6">Procesador de Nóminas</h1>
 
-      {/* Área de Dropzone */}
+      {/* Formulario con año y quincena */}
+      <div className="flex gap-4 mb-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Año</label>
+          <input
+            type="number"
+            value={anio}
+            onChange={(e) => setAnio(e.target.value)}
+            className="w-24 px-3 py-2 border rounded-md"
+            placeholder="2026"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Quincena</label>
+          <input
+            type="number"
+            value={quincena}
+            onChange={(e) => setQuincena(e.target.value)}
+            className="w-24 px-3 py-2 border rounded-md"
+            placeholder="16"
+          />
+        </div>
+        <div className="flex items-end gap-2">
+          <button
+            onClick={handleConsultar}
+            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+          >
+            Consultar
+          </button>
+          <button
+            onClick={handleClear}
+            className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
+          >
+            Limpiar
+          </button>
+        </div>
+      </div>
+
+      {/* Dropzone */}
       <div
         {...getRootProps()}
         className={`w-full max-w-2xl h-32 border-2 border-dashed rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
@@ -79,23 +213,25 @@ export default function Home() {
         )}
       </div>
 
-      {/* Botón de Procesar */}
+      {/* Botón Procesar */}
       {file && (
         <button
           onClick={handleUpload}
           disabled={loading}
           className="mt-4 px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
         >
-          {loading ? "Procesando..." : "Procesar Nómina"}
+          {loading ? "Procesando..." : "Procesar y Guardar Nómina"}
         </button>
       )}
 
-      {/* Mensaje de Error */}
-      {error && <p className="mt-4 text-red-600">{error}</p>}
+      {/* Mensajes */}
+      {success && <p className="mt-4 text-green-600 font-medium">{success}</p>}
+      {error && <p className="mt-4 text-red-600 font-medium">{error}</p>}
 
-      {/* Tabla de Resultados */}
+      {/* Tabla de Resumen (después de procesar) */}
       {resumen && resumen.length > 0 && (
         <div className="mt-8 w-full max-w-4xl bg-white shadow-md rounded-lg overflow-hidden">
+          <h2 className="text-lg font-bold p-4 bg-gray-50 border-b">Resumen de Nóminas Procesadas</h2>
           <table className="w-full text-left text-sm text-gray-700">
             <thead className="bg-gray-200 text-gray-600 uppercase font-bold">
               <tr>
@@ -108,11 +244,11 @@ export default function Home() {
             <tbody className="divide-y divide-gray-200">
               {resumen.map((item, index) => (
                 <tr key={index} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 font-medium">{item.tipoNomina}</td>
-                  <td className="px-6 py-4 text-right">${formatCurrency(item.totalPercepciones)}</td>
-                  <td className="px-6 py-4 text-right">${formatCurrency(item.totalDeducciones)}</td>
-                  <td className={`px-6 py-4 text-right font-bold ${item.neto >= 0 ? "text-green-600" : "text-red-600"}`}>
-                    ${formatCurrency(item.neto)}
+                  <td className="px-6 py-4 font-medium">{item.descripcionNomina}</td>
+                  <td className="px-6 py-4 text-right font-mono">{formatCurrency(item.totalPercepciones)}</td>
+                  <td className="px-6 py-4 text-right font-mono">{formatCurrency(item.totalDeducciones)}</td>
+                  <td className={`px-6 py-4 text-right font-mono font-bold ${item.neto >= 0 ? "text-green-600" : "text-red-600"}`}>
+                    {formatCurrency(item.neto)}
                   </td>
                 </tr>
               ))}
@@ -121,29 +257,55 @@ export default function Home() {
         </div>
       )}
 
-      {/* Botón para descargar zip */}
+      {/* Botón de descarga de ZIP (después de procesar) */}
       {resumen && resumen.length > 0 && (
-        <div className="mt-6 flex gap-4">
+        <div className="mt-6">
           <button
-            onClick={async () => {
-              const response = await axios.post(
-                "http://localhost:8080/api/nomina/descargar-archivos",
-                resumen,
-                { responseType: "blob" }
-              );
-              
-              const blob = new Blob([response.data], { type: "application/zip" });
-              const url = window.URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.setAttribute("download", "archivos_nomina.zip");
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
-            }}
-            className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            onClick={handleDownloadZipQuincena}
+            className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700"
           >
-            Descargar Archivos por Nómina (ZIP)
+            Descargar ZIP de Quincena {quincena}
+          </button>
+        </div>
+      )}
+
+      {/* Tabla de Histórico (después de consultar) */}
+      {historico && historico.length > 0 && (
+        <div className="mt-8 w-full max-w-4xl bg-white shadow-md rounded-lg overflow-hidden">
+          <h2 className="text-lg font-bold p-4 bg-gray-50 border-b">Nóminas Existentes en la Quincena {quincena}</h2>
+          <table className="w-full text-left text-sm text-gray-700">
+            <thead className="bg-gray-200 text-gray-600 uppercase font-bold">
+              <tr>
+                <th className="px-6 py-3">Tipo de Nómina</th>
+                <th className="px-6 py-3 text-right">Percepciones</th>
+                <th className="px-6 py-3 text-right">Deducciones</th>
+                <th className="px-6 py-3 text-right">Neto</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {historico.map((item, index) => (
+                <tr key={index} className="hover:bg-gray-50">
+                  <td className="px-6 py-4 font-medium">{item.descripcionNomina}</td>
+                  <td className="px-6 py-4 text-right font-mono">{formatCurrency(item.totalPercepciones)}</td>
+                  <td className="px-6 py-4 text-right font-mono">{formatCurrency(item.totalDeducciones)}</td>
+                  <td className={`px-6 py-4 text-right font-mono font-bold ${item.neto >= 0 ? "text-green-600" : "text-red-600"}`}>
+                    {formatCurrency(item.neto)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Botón de descarga ZIP (después de consultar) */}
+      {historico && historico.length > 0 && (
+        <div className="mt-6">
+          <button
+            onClick={handleDownloadZipQuincena}
+            className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+          >
+            Descargar ZIP de Quincena {quincena}
           </button>
         </div>
       )}

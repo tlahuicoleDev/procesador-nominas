@@ -1,97 +1,68 @@
 package com.nomina.procesador.service;
 
-import com.nomina.procesador.dto.LineaArchivoFinalDTO;
-import com.nomina.procesador.dto.RegistroNominaDTO;
-import com.nomina.procesador.dto.ResumenNominaDTO;
+import com.nomina.procesador.model.NominaDet;
+import com.nomina.procesador.model.NominaEnc;
+import com.nomina.procesador.repository.NominaDetRepository;
+import com.nomina.procesador.repository.NominaEncRepository;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.*;
 
 @Service
 public class GeneradorArchivosPorNominaService {
 
-    // Mapa de tipos de nómina que se agrupan (la regla de negocio)
-    private static final Map<String, String> MAPA_AGRUPACION = new HashMap<>();
-    static {
-        MAPA_AGRUPACION.put("A", "CONFIANZA_ESTATAL");
-        MAPA_AGRUPACION.put("C", "CONFIANZA_ESTATAL");
-        MAPA_AGRUPACION.put("S", "COMISIONADOS");
-        MAPA_AGRUPACION.put("F", "ESTATAL"); // 91 y 92 se agrupan aquí
-        MAPA_AGRUPACION.put("E", "IMSS");
-        MAPA_AGRUPACION.put("H", "HONORARIOS");
-        MAPA_AGRUPACION.put("J", "JUBILADOS");
-    }
+    @Autowired
+    private NominaEncRepository nominaEncRepository;
 
-    public Map<String, byte[]> generarArchivosPorNomina(List<ResumenNominaDTO> resumenGeneral) throws IOException {
+    @Autowired
+    private NominaDetRepository nominaDetRepository;
+
+    public Map<String, byte[]> generarArchivosPorNomina() throws IOException {
         Map<String, byte[]> archivosGenerados = new HashMap<>();
 
-        // Agrupamos los registros según la regla de negocio
-        Map<String, List<LineaArchivoFinalDTO>> archivosAgrupados = new HashMap<>();
+        // Obtener todas las nóminas procesadas
+        List<NominaEnc> nominas = nominaEncRepository.findAll();
 
-        for (ResumenNominaDTO resumen : resumenGeneral) {
-            // Determinamos a qué grupo pertenece
-            String grupo = MAPA_AGRUPACION.getOrDefault(resumen.getCveTipo(), "OTROS");
-            
-            // Si no existe la lista para este grupo, la creamos
-            archivosAgrupados.computeIfAbsent(grupo, k -> new ArrayList<>());
+        // Para cada nómina, generar un archivo Excel
+        for (NominaEnc nomina : nominas) {
+            // Obtener los detalles de esa nómina (usando NominaDetRepository)
+            List<NominaDet> detalles = nominaDetRepository.findByNominaEnc(nomina);
 
-            // Convertimos cada registro al formato de línea final
-            int consecutivo = 0;
-            for (RegistroNominaDTO registro : resumen.getDetalle()) {
-                consecutivo++;
-                LineaArchivoFinalDTO linea = new LineaArchivoFinalDTO();
-                linea.setConsecutivo(consecutivo);
-                linea.setCuenta(registro.getCvecon()); // Aquí iría la cuenta contable real (viene del catálogo)
-                linea.setAuxiliar(registro.getCct());  // Aquí iría el auxiliar (RFC, etc.)
-                linea.setCffOrigen(registro.getPagaFone());
-                linea.setCffDestino(registro.getPagaFone());
-                linea.setClavePresupuestal2026(registro.getCvecon()); // Aquí se generará la clave 2026
-                linea.setDescripcion(resumen.getTipoNomina());
-                linea.setCargo("P".equals(registro.getTipoConceptoFinal()) ? registro.getImporteFinal() : 0);
-                linea.setAbono("D".equals(registro.getTipoConceptoFinal()) ? registro.getImporteFinal() : 0);
-                
-                archivosAgrupados.get(grupo).add(linea);
-            }
-        }
+            // Generar el Excel
+            byte[] excelBytes = crearExcel(detalles);
 
-        // Ahora generamos un Excel por cada grupo
-        for (Map.Entry<String, List<LineaArchivoFinalDTO>> entry : archivosAgrupados.entrySet()) {
-            String nombreArchivo = entry.getKey();
-            List<LineaArchivoFinalDTO> lineas = entry.getValue();
-            
-            byte[] excelBytes = crearExcel(lineas);
-            archivosGenerados.put(nombreArchivo + ".xlsx", excelBytes);
+            // Nombre del archivo: descripcion_nomina + .xlsx
+            String nombreArchivo = nomina.getDescripcionNomina().replace(" ", "_") + ".xlsx";
+            archivosGenerados.put(nombreArchivo, excelBytes);
         }
 
         return archivosGenerados;
     }
 
-    private byte[] crearExcel(List<LineaArchivoFinalDTO> lineas) throws IOException {
+    private byte[] crearExcel(List<NominaDet> detalles) throws IOException {
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
 
             Sheet sheet = workbook.createSheet("Datos");
 
-            // No llevan encabezado, así que empezamos a escribir directamente
+            // No llevan encabezado, solo datos
             int rowNum = 0;
-            for (LineaArchivoFinalDTO linea : lineas) {
+            for (NominaDet detalle : detalles) {
                 Row row = sheet.createRow(rowNum++);
-                row.createCell(0).setCellValue(linea.getConsecutivo());
-                row.createCell(1).setCellValue(linea.getCuenta());
-                row.createCell(2).setCellValue(linea.getAuxiliar());
-                row.createCell(3).setCellValue(linea.getCffOrigen());
-                row.createCell(4).setCellValue(linea.getCffDestino());
-                row.createCell(5).setCellValue(linea.getClavePresupuestal2026());
-                row.createCell(6).setCellValue(linea.getDescripcion());
-                row.createCell(7).setCellValue(linea.getCargo());
-                row.createCell(8).setCellValue(linea.getAbono());
+                row.createCell(0).setCellValue(detalle.getPartida());
+                row.createCell(1).setCellValue(detalle.getCtaCtble());
+                row.createCell(2).setCellValue(detalle.getAuxiliar());
+                row.createCell(3).setCellValue(detalle.getCffOrigen());
+                row.createCell(4).setCellValue(detalle.getCffDestino());
+                row.createCell(5).setCellValue(detalle.getClavePresupuestal());
+                row.createCell(6).setCellValue(detalle.getDescripcion());
+                row.createCell(7).setCellValue(detalle.getCargos() != null ? detalle.getCargos().doubleValue() : 0.0);
+                row.createCell(8).setCellValue(detalle.getAbonos() != null ? detalle.getAbonos().doubleValue() : 0.0);
             }
 
             // Ajustar ancho de columnas
@@ -102,5 +73,23 @@ public class GeneradorArchivosPorNominaService {
             workbook.write(outputStream);
             return outputStream.toByteArray();
         }
+    }
+
+
+    public Map<String, byte[]> generarArchivosPorQuincena(int anio, int quincena) throws IOException {
+        Map<String, byte[]> archivosGenerados = new HashMap<>();
+
+        List<NominaEnc> nominas = nominaEncRepository.findByAnioAndQuincena(anio, quincena);
+
+        for (NominaEnc nomina : nominas) {
+            List<NominaDet> detalles = nominaDetRepository.findByNominaEnc(nomina);
+
+            byte[] excelBytes = crearExcel(detalles);
+
+            String nombreArchivo = nomina.getDescripcionNomina().replace(" ", "_") + ".xlsx";
+            archivosGenerados.put(nombreArchivo, excelBytes);
+        }
+
+        return archivosGenerados;
     }
 }

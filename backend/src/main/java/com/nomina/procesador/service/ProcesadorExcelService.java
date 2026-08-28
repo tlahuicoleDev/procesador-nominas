@@ -37,10 +37,14 @@ public class ProcesadorExcelService {
         try (InputStream is = file.getInputStream();
              Workbook workbook = new XSSFWorkbook(is)) {
 
-            // 2. Obtenemos la hoja "ESTADO ORD" (es la que tiene los datos)
-            Sheet sheet = workbook.getSheet("ESTADO ORD");
+            // 2. Obtenemos la primera hoja del archivo (sin importar su nombre)
+            Sheet sheet = null;
+            if (workbook.getNumberOfSheets() > 0) {
+                sheet = workbook.getSheetAt(0); // Toma la primera hoja
+            }
+
             if (sheet == null) {
-                throw new RuntimeException("No se encontró la hoja 'ESTADO ORD' en el archivo.");
+                throw new RuntimeException("El archivo no contiene ninguna hoja de datos.");
             }
 
             // 3. Iteramos sobre las filas de datos de ESTADO ORD
@@ -57,14 +61,14 @@ public class ProcesadorExcelService {
                 String tipoConcepto = getCellValue(row.getCell(6));
                 String codConcepto = getCellValue(row.getCell(7));
                 double importe = getNumericCellValue(row.getCell(9));
-                String codPagoStr = getCellValue(row.getCell(14));
+                dto.setCodPago(getCellValue(row.getCell(14)));
                 String pagaFone = getCellValue(row.getCell(15));
                 String cct = getCellValue(row.getCell(16));
 
                 // 4. APLICAR REGLAS DE NEGOCIO EN MEMORIA -------------------------------------------------
                 
                 // Obtenemos la letra desde el mapa de BD. Si no existe, ponemos "X" (desconocido)
-                String tipoLetra = mapTipo.getOrDefault(codPagoStr, "X");
+                String tipoLetra = mapTipo.getOrDefault(dto.getCodPago(), "X");
                 
                 // REGLA 1: Si tipo es "H", tipo_concepto es "D" y cod_concepto es "001" -> cambiarlo a "001c"
                 if ("H".equals(tipoLetra) && "D".equals(tipoConcepto) && "001".equals(codConcepto)) {

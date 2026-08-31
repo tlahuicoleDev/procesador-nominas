@@ -31,12 +31,16 @@ public class NominaController {
    
     @PostMapping("/procesar-y-guardar")
     public ResponseEntity<List<Map<String, Object>>> procesarYGuardar(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("anio") int anio,
-            @RequestParam("quincena") int quincena) {
+        @RequestParam("file") MultipartFile file,
+        @RequestParam("anio") int anio,
+        @RequestParam("quincena") int quincena,
+        @RequestParam("tipoNomina") String tipoNomina) { // "O" o "E"
         try {
             String nombreArchivo = file.getOriginalFilename();
-            List<Map<String, Object>> resumen = motorProcesamientoService.procesarArchivoYGuardar(file, anio, quincena, nombreArchivo);
+            String extraordinaria = "E".equals(tipoNomina) ? "S" : "N"; // Convertir a "S"/"N"
+            List<Map<String, Object>> resumen = motorProcesamientoService.procesarArchivoYGuardar(
+                file, anio, quincena, nombreArchivo, extraordinaria
+            );
             return ResponseEntity.ok(resumen);
         } catch (Exception e) {
             e.printStackTrace();

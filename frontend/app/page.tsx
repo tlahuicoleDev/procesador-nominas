@@ -11,6 +11,7 @@ type ResumenNomina = {
   totalPercepciones: number;
   totalDeducciones: number;
   neto: number;
+  extraordinaria?: string; // "S" o "N"
 };
 
 const formatCurrency = (value: number) => {
@@ -37,6 +38,7 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [anio, setAnio] = useState<string>("");
   const [quincena, setQuincena] = useState<string>("");
+  const [tipoNomina, setTipoNomina] = useState<"O" | "E">("O"); // O = Ordinaria, E = Extraordinaria
   const [loading, setLoading] = useState(false);
   const [resumen, setResumen] = useState<ResumenNomina[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,7 @@ export default function Home() {
     setHistorico(null);
     setError(null);
     setSuccess(null);
+    setTipoNomina("O");
     const today = new Date();
     setAnio(today.getFullYear().toString());
     setQuincena(getCurrentQuincena().toString());
@@ -90,6 +93,7 @@ export default function Home() {
     formData.append("file", file);
     formData.append("anio", anio);
     formData.append("quincena", quincena);
+    formData.append("tipoNomina", tipoNomina); // "O" o "E"
 
     try {
       const response = await axios.post(
@@ -160,7 +164,7 @@ export default function Home() {
     <main className="min-h-screen bg-gray-100 p-8 flex flex-col items-center">
       <h1 className="text-3xl font-bold text-gray-800 mb-6">Procesador de Nóminas</h1>
 
-      {/* Formulario con año y quincena */}
+      {/* Formulario con año, quincena y tipo */}
       <div className="flex gap-4 mb-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Año</label>
@@ -181,6 +185,17 @@ export default function Home() {
             className="w-24 px-3 py-2 border rounded-md"
             placeholder="16"
           />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+          <select
+            value={tipoNomina}
+            onChange={(e) => setTipoNomina(e.target.value as "O" | "E")}
+            className="px-3 py-2 border rounded-md"
+          >
+            <option value="O">Ordinaria</option>
+            <option value="E">Extraordinaria</option>
+          </select>
         </div>
         <div className="flex items-end gap-2">
           <button

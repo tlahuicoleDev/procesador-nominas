@@ -50,12 +50,9 @@ public class MotorProcesamientoService {
         MAPA_AGRUPACION.put("J", "JUBILADOS");
     }
 
-    public List<Map<String, Object>> procesarArchivoYGuardar(MultipartFile file, int anio, int quincena, String archivoOrigen) throws Exception {
-        String extraordinaria = "N";
-        if (archivoOrigen != null && archivoOrigen.toUpperCase().endsWith("_E")) {
-            extraordinaria = "S";
-        }
-
+    public List<Map<String, Object>> procesarArchivoYGuardar(
+        MultipartFile file, int anio, int quincena, String archivoOrigen, String extraordinaria) throws Exception {
+        
         List<RegistroNominaDTO> registros = procesadorExcelService.procesarArchivo(file);
 
         Map<String, List<RegistroNominaDTO>> agrupado = new HashMap<>();
@@ -91,7 +88,12 @@ public class MotorProcesamientoService {
                     tipo.setCff("F26");
                 }
 
-                String descripcionNomina = "NOMINA " + tipo.getDescTipoNom() + " QNA " + quincena;
+                String descripcionNomina = null;
+                if ("S".equals(extraordinaria)) {
+                   descripcionNomina = "NOMINA EXTRAORDINARIA " + tipo.getDescTipoNom() + " QNA " + quincena;
+                } else {
+                   descripcionNomina = "NOMINA " + tipo.getDescTipoNom() + " QNA " + quincena;
+                }
 
                 NominaEnc enc = new NominaEnc();
                 enc.setDescripcionNomina(descripcionNomina);

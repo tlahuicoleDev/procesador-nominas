@@ -11,8 +11,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class MotorProcesamientoService {
+
+    private static final Logger logger = LoggerFactory.getLogger(MotorProcesamientoService.class);
+    private final Set<String> erroresRegistrados = new HashSet<>();
 
     @Autowired
     private ProcesadorExcelService procesadorExcelService;
@@ -243,7 +249,12 @@ public class MotorProcesamientoService {
                 resumen.put("neto", netoReal);
                 resumenFinal.add(resumen);
 
-
+                logger.info("Nómina '{}' procesada: {} registros, Percepciones: {}, Deducciones: {}, Neto: {}",
+                    descripcionNomina,
+                    regs.size(),
+                    totalCargos,
+                    totalAbonos,
+                    netoReal);
 
             } catch (Exception e) {
                 // Registrar error general
@@ -251,15 +262,27 @@ public class MotorProcesamientoService {
                 // Continuar con el siguiente grupo
             }
         }
+
+        logger.info("🎉 Procesamiento completo: {} nóminas procesadas, {} errores registrados",
+            resumenFinal.size(),
+            erroresRegistrados.size());
+
         return resumenFinal;
     }
 
     private void registrarError(Long nominaKey, String archivoOrigen, String descripcion) {
+        // Guardar en BD (siempre)
         NominaErrores error = new NominaErrores();
         error.setNominaKey(nominaKey);
         error.setArchivoOrigen(archivoOrigen);
         error.setDescripcionError(descripcion);
         nominaErrorRepository.save(error);
+
+        // Imprimir en el log SOLO si es la primera vez que se registra este mensaje
+        String claveError = descripcion; // Si quieres más granularidad: nominaKey + descripcion
+        if (erroresRegistrados.add(claveError)) {
+            logger.warn("⚠️ ERROR: {} (Nómina: {}, Archivo: {})", descripcion, nominaKey, archivoOrigen);
+        }
     }
 
     private String construirClavePercepcion(Cct cct, PercepcionSegmento per, RegistroNominaDTO reg) {

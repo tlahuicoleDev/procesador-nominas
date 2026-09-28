@@ -11,13 +11,52 @@ services:
       - "5434:5432"
     volumes:
       - ./database/init:/docker-entrypoint-initdb.d
-      - postgres_data:/var/lib/postgresql  # <--- CAMBIO CRUCIAL AQUÍ (sin /data)
-    restart: no
+      - postgres_data:/var/lib/postgresql
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U admin -d nomina_db"]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - nomina_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nomina_backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/nomina_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - nomina_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: nomina_frontend
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: http://backend:8080/api/nomina
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    networks:
+      - nomina_network
 
 volumes:
   postgres_data:
+
+networks:
+  nomina_network:
+    driver: bridge

@@ -34,6 +34,8 @@ const getCurrentQuincena = () => {
   }
 };
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/nomina";
+
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [anio, setAnio] = useState<string>("");
@@ -97,7 +99,7 @@ export default function Home() {
 
     try {
       const response = await axios.post(
-        "http://localhost:8080/api/nomina/procesar-y-guardar",
+        `${API_URL}/procesar-y-guardar`,
         formData,
         { headers: { "Content-Type": "multipart/form-data" } }
       );
@@ -121,7 +123,7 @@ export default function Home() {
 
     try {
       const response = await axios.get(
-        `http://localhost:8080/api/nomina/consultar-por-quincena?anio=${anio}&quincena=${quincena}`
+        `${API_URL}/consultar-por-quincena?anio=${anio}&quincena=${quincena}`
       );
       setHistorico(response.data);
       if (response.data.length === 0) {
@@ -141,7 +143,7 @@ export default function Home() {
   const handleDownloadZipQuincena = async () => {
     try {
       const response = await axios.post(
-        `http://localhost:8080/api/nomina/descargar-por-quincena?anio=${anio}&quincena=${quincena}`,
+        `${API_URL}/descargar-por-quincena?anio=${anio}&quincena=${quincena}`,
         null,
         { responseType: "blob" }
       );

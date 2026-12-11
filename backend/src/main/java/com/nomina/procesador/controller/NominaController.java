@@ -2,8 +2,6 @@ package com.nomina.procesador.controller;
 
 import com.nomina.procesador.service.GeneradorArchivosPorNominaService;
 import com.nomina.procesador.service.MotorProcesamientoService;
-import com.nomina.procesador.service.ProcesadorExcelService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,16 +16,14 @@ import java.util.Map;
 @CrossOrigin(origins = "*")
 public class NominaController {
 
-    @Autowired
-    private ProcesadorExcelService procesadorExcelService;
+    private final GeneradorArchivosPorNominaService generadorArchivosService;
+    private final MotorProcesamientoService motorProcesamientoService;
 
-
-    @Autowired
-    private GeneradorArchivosPorNominaService generadorArchivosService;
-
-    @Autowired
-    private MotorProcesamientoService motorProcesamientoService;
-
+    public NominaController( GeneradorArchivosPorNominaService generadorArchivosService
+            , MotorProcesamientoService motorProcesamientoService) {
+        this.generadorArchivosService = generadorArchivosService;
+        this.motorProcesamientoService = motorProcesamientoService;
+    }
    
     @PostMapping("/procesar-y-guardar")
     public ResponseEntity<List<Map<String, Object>>> procesarYGuardar(

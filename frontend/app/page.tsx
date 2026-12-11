@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
-import axios from "axios";
+import { api } from "../lib/api";
+import { useAuth } from "./context/AuthContext";
+import { RequireAuth } from "./components/RequireAuth";
 
 type ResumenNomina = {
   descripcionNomina: string;
@@ -34,13 +36,11 @@ const getCurrentQuincena = () => {
   }
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/nomina";
-
-export default function Home() {
+function HomeInner() {
   const [file, setFile] = useState<File | null>(null);
   const [anio, setAnio] = useState<string>("");
   const [quincena, setQuincena] = useState<string>("");
-  const [tipoNomina, setTipoNomina] = useState<"O" | "E">("O"); // O = Ordinaria, E = Extraordinaria
+  const [tipoNomina, setTipoNomina] = useState<"O" | "E">("O");
   const [loading, setLoading] = useState(false);
   const [resumen, setResumen] = useState<ResumenNomina[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +48,9 @@ export default function Home() {
 
   const [historico, setHistorico] = useState<ResumenNomina[] | null>(null);
   const [historicoLoading, setHistoricoLoading] = useState(false);
+
+  const { sesion, logout } = useAuth();
+  const puedeCargar = sesion?.rol === "ADMIN" || sesion?.rol === "CARGA";
 
   // Calcular automáticamente al montar
   useEffect(() => {
@@ -95,11 +98,11 @@ export default function Home() {
     formData.append("file", file);
     formData.append("anio", anio);
     formData.append("quincena", quincena);
-    formData.append("tipoNomina", tipoNomina); // "O" o "E"
+    formData.append("tipoNomina", tipoNomina);
 
     try {
-      const response = await axios.post(
-        `${API_URL}/procesar-y-guardar`,
+      const response = await api.post(
+        `/procesar-y-guardar`,
         formData,
         { headers: { "Content-Type": "multipart/form-data" } }
       );
@@ -122,8 +125,8 @@ export default function Home() {
     setSuccess(null);
 
     try {
-      const response = await axios.get(
-        `${API_URL}/consultar-por-quincena?anio=${anio}&quincena=${quincena}`
+      const response = await api.get(
+        `/consultar-por-quincena?anio=${anio}&quincena=${quincena}`
       );
       setHistorico(response.data);
       if (response.data.length === 0) {
@@ -142,8 +145,8 @@ export default function Home() {
   // Descargar ZIP de la quincena seleccionada
   const handleDownloadZipQuincena = async () => {
     try {
-      const response = await axios.post(
-        `${API_URL}/descargar-por-quincena?anio=${anio}&quincena=${quincena}`,
+      const response = await api.post(
+        `/descargar-por-quincena?anio=${anio}&quincena=${quincena}`,
         null,
         { responseType: "blob" }
       );
@@ -163,11 +166,9 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100 p-8 flex flex-col items-center">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Procesador de Nóminas</h1>
-
-      {/* Formulario con año, quincena y tipo */}
-      <div className="flex gap-4 mb-4">
+    <main className="min-h-screen bg-usebeq-fondo p-8 flex flex-col items-center">
+      {/* Formulario de consulta y carga (Año y Quincena visibles para todos) */}
+      <div className="flex flex-wrap gap-4 mb-6 items-end bg-white p-4 rounded-lg shadow-sm w-full max-w-4xl">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Año</label>
           <input
@@ -188,57 +189,67 @@ export default function Home() {
             placeholder="16"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
-          <select
-            value={tipoNomina}
-            onChange={(e) => setTipoNomina(e.target.value as "O" | "E")}
-            className="px-3 py-2 border rounded-md"
-          >
-            <option value="O">Ordinaria</option>
-            <option value="E">Extraordinaria</option>
-          </select>
-        </div>
-        <div className="flex items-end gap-2">
+        
+        {/* Solo el admin y carga ven el tipo de nómina */}
+        {puedeCargar && (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo (Carga)</label>
+            <select
+              value={tipoNomina}
+              onChange={(e) => setTipoNomina(e.target.value as "O" | "E")}
+              className="px-3 py-2 border rounded-md"
+            >
+              <option value="O">Ordinaria</option>
+              <option value="E">Extraordinaria</option>
+            </select>
+          </div>
+        )}
+
+        <div className="flex gap-2">
           <button
             onClick={handleConsultar}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+            className="px-4 py-2 bg-usebeq-azul-medio text-white rounded hover:bg-usebeq-marino transition-colors"
           >
             Consultar
           </button>
-          <button
-            onClick={handleClear}
-            className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
-          >
-            Limpiar
-          </button>
+          {puedeCargar && (
+            <button
+              onClick={handleClear}
+              className="px-4 py-2 bg-usebeq-magenta text-white rounded hover:bg-pink-700 transition-colors"
+            >
+              Limpiar
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Dropzone */}
-      <div
-        {...getRootProps()}
-        className={`w-full max-w-2xl h-32 border-2 border-dashed rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-          isDragActive ? "border-blue-500 bg-blue-50" : "border-gray-300 bg-white"
-        }`}
-      >
-        <input {...getInputProps()} />
-        {file ? (
-          <p className="text-green-600 font-medium">Archivo listo: {file.name}</p>
-        ) : (
-          <p className="text-gray-500">Arrastra tu archivo Excel aquí o haz clic para seleccionarlo</p>
-        )}
-      </div>
+      {/* Dropzone (Solo Admin y Carga) */}
+      {puedeCargar && (
+        <>
+          <div
+            {...getRootProps()}
+            className={`w-full max-w-2xl h-32 border-2 border-dashed rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+              isDragActive ? "border-blue-500 bg-blue-50" : "border-gray-300 bg-white"
+            }`}
+          >
+            <input {...getInputProps()} />
+            {file ? (
+              <p className="text-green-600 font-medium">Archivo listo: {file.name}</p>
+            ) : (
+              <p className="text-gray-500">Arrastra tu archivo Excel aquí o haz clic para seleccionarlo</p>
+            )}
+          </div>
 
-      {/* Botón Procesar */}
-      {file && (
-        <button
-          onClick={handleUpload}
-          disabled={loading}
-          className="mt-4 px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
-        >
-          {loading ? "Procesando..." : "Procesar y Guardar Nómina"}
-        </button>
+          {file && (
+            <button
+              onClick={handleUpload}
+              disabled={loading}
+              className="mt-4 px-6 py-2 bg-usebeq-marino text-white rounded hover:bg-usebeq-azul-medio disabled:opacity-50 transition-colors"
+            >
+              {loading ? "Procesando..." : "Procesar y Guardar Nómina"}
+            </button>
+          )}
+        </>
       )}
 
       {/* Mensajes */}
@@ -279,7 +290,7 @@ export default function Home() {
         <div className="mt-6">
           <button
             onClick={handleDownloadZipQuincena}
-            className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+            className="px-6 py-2 bg-usebeq-amarillo text-usebeq-marino font-medium rounded hover:bg-yellow-500 transition-colors"
           >
             Descargar ZIP de Quincena {quincena}
           </button>
@@ -327,5 +338,13 @@ export default function Home() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <RequireAuth roles={["ADMIN", "CARGA", "CONSULTA"]}>
+      <HomeInner />
+    </RequireAuth>
   );
 }

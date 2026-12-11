@@ -20,29 +20,32 @@ public class MotorProcesamientoService {
     private static final Logger logger = LoggerFactory.getLogger(MotorProcesamientoService.class);
     private final Set<String> erroresRegistrados = new HashSet<>();
 
-    @Autowired
-    private ProcesadorExcelService procesadorExcelService;
+    private final ProcesadorExcelService procesadorExcelService;
+    private final NominaEncRepository nominaEncRepository;
+    private final NominaDetRepository nominaDetRepository;
+    private final NominaErrorRepository nominaErrorRepository;
+    private final PercepcionSegmentoRepository percepcionRepository;
+    private final CctRepository cctRepository;
+    private final TipoNominaRepository tipoNominaRepository;
+    private final DeduccionRepository deduccionRepository;
 
-    @Autowired
-    private NominaEncRepository nominaEncRepository;
-
-    @Autowired
-    private NominaDetRepository nominaDetRepository;
-
-    @Autowired
-    private NominaErrorRepository nominaErrorRepository;  
-
-    @Autowired
-    private PercepcionSegmentoRepository percepcionRepository;
-
-    @Autowired
-    private CctRepository cctRepository;
-
-    @Autowired
-    private TipoNominaRepository tipoNominaRepository;
-
-    @Autowired
-    private DeduccionRepository deduccionRepository;
+    public MotorProcesamientoService(ProcesadorExcelService procesadorExcelService,
+                                    NominaEncRepository nominaEncRepository,
+                                    NominaDetRepository nominaDetRepository,
+                                    NominaErrorRepository nominaErrorRepository,
+                                    PercepcionSegmentoRepository percepcionRepository,
+                                    CctRepository cctRepository,
+                                    TipoNominaRepository tipoNominaRepository,
+                                    DeduccionRepository deduccionRepository) {
+        this.procesadorExcelService = procesadorExcelService;
+        this.nominaEncRepository = nominaEncRepository;
+        this.nominaDetRepository = nominaDetRepository;
+        this.nominaErrorRepository = nominaErrorRepository;
+        this.percepcionRepository = percepcionRepository;
+        this.cctRepository = cctRepository;
+        this.tipoNominaRepository = tipoNominaRepository;
+        this.deduccionRepository = deduccionRepository;
+    }
 
     // Mapa de agrupación
     private static final Map<String, String> MAPA_AGRUPACION = new HashMap<>();

@@ -5,7 +5,6 @@ import com.nomina.procesador.model.TipoNomina;
 import com.nomina.procesador.repository.TipoNominaRepository;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -19,8 +18,11 @@ import java.util.Map;
 @Service
 public class ProcesadorExcelService {
 
-    @Autowired
-    private TipoNominaRepository tipoNominaRepository;
+    private final TipoNominaRepository tipoNominaRepository;
+
+    public ProcesadorExcelService(TipoNominaRepository tipoNominaRepository) {
+        this.tipoNominaRepository = tipoNominaRepository;
+    }
 
     public List<RegistroNominaDTO> procesarArchivo(MultipartFile file) throws Exception {
         List<RegistroNominaDTO> registros = new ArrayList<>();

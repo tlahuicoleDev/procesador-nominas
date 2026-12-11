@@ -6,7 +6,6 @@ import com.nomina.procesador.repository.NominaDetRepository;
 import com.nomina.procesador.repository.NominaEncRepository;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -16,11 +15,13 @@ import java.util.*;
 @Service
 public class GeneradorArchivosPorNominaService {
 
-    @Autowired
-    private NominaEncRepository nominaEncRepository;
+    private final NominaEncRepository nominaEncRepository;
+    private final NominaDetRepository nominaDetRepository;
 
-    @Autowired
-    private NominaDetRepository nominaDetRepository;
+    public GeneradorArchivosPorNominaService(NominaEncRepository nominaEncRepository, NominaDetRepository nominaDetRepository) {
+        this.nominaEncRepository = nominaEncRepository;
+        this.nominaDetRepository = nominaDetRepository;
+    }
 
     public Map<String, byte[]> generarArchivosPorNomina() throws IOException {
         Map<String, byte[]> archivosGenerados = new HashMap<>();
